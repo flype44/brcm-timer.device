@@ -19,9 +19,7 @@ ULONG L_BTIM_ReadEClock(
     REGARG(struct EClockVal *dest, "a0"),
     REGARG(struct BrcmTimerBase *base, "a6"))
 {
-    (void)base;
-
-    BTIM_ReadCounter(&dest->ev_hi, &dest->ev_lo);
+    BTIM_ReadCounter(base, &dest->ev_hi, &dest->ev_lo);
 
     return BTIM_ECLOCK_HZ;
 }

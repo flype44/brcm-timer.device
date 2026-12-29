@@ -1,7 +1,7 @@
 # brcm-timer.device benchmarks
 
 `brcmtimer-stress` runs the same battery on `timer.device` and on `brcm-timer.device`, timed for both with the system timer of the Pi. The figures
-below are those of a Raspberry Pi 4; the [Raspberry Pi 3](#raspberry-pi-3) has its own section at the end. On the Pi 4, the cost of a call
+below are those of a Raspberry Pi 4; the [Raspberry Pi 3](#raspberry-pi-3) and the [Compute Module 5](#compute-module-5) have their own sections at the end. On the Pi 4, the cost of a call
 comes from a run of 1.0-rc2, the lateness and the load from a run of `R=2000`. The reads of the time were measured on a build with nothing
 after a read; the `move.l Dn,Dn` of 1.0-rc3, timed alone, costs nothing more (1.0-rc2 put a `nop` after each read: 0.29 µs and 0.35 µs).
 
@@ -95,3 +95,22 @@ The lateness of a 3 ms wait, average and worst:
 The load (6 processes, a queue of 128, 4480 requests of which 654 aborted): none early, lost, replied twice or with an error on either
 device; 832 ms on `timer.device`, **460 ms** on `brcm-timer.device`. A run of 20 rounds is short: its worst cases say less than those of the
 Pi 4 above. `brcmtimer-queue` over 100 rounds of 64 requests (5477 done, 923 aborted) found none early, lost or replied twice.
+
+## Compute Module 5
+
+One run of `brcmtimer-stress R=20` on the code of 0.11, the match of the timer through `gic400.library`. Only these figures were kept.
+
+| | |
+|---|---|
+| Machine | Raspberry Pi Compute Module 5 Lite, PiStorm32 lite, Emu68 1.1.0-beta.2 of 20.12.2026 |
+| System | AmigaOS 3.2, `gic400.library` 1.10 |
+| Conditions | not noted |
+
+| Call | timer.device | brcm-timer.device | Factor |
+|---|---|---|---|
+| `ReadEClock()` | 31.72 µs | **0.09 µs** | 352 |
+| `GetSysTime()` | 31.71 µs | **0.11 µs** | 288 |
+| `DoIO()` `TR_ADDREQUEST`, no time | 262.25 µs | **34.67 µs** | 7.6 |
+
+A 3 ms wait ended late on average by 276 to 288 µs on `timer.device` (13.9 ms on `UNIT_WAITUNTIL` and `UNIT_VBLANK`) and by **86 to 98 µs** on
+`brcm-timer.device`, on every unit. None early, lost, replied twice or with an error on either device.

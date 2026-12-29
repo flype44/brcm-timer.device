@@ -13,6 +13,7 @@
 #include <exec/memory.h>
 #include <proto/exec.h>
 #include <proto/timer.h>
+#include <proto/devicetree.h>
 
 #include <common/compiler.h>
 
@@ -29,10 +30,40 @@ static void InitList(struct List *list)
     list->lh_TailPred = (struct Node *)&list->lh_Head;
 }
 
+/* Where the system timer is for the 68k, 0 when the device tree does not say. On a BCM2712 (Pi 5, CM5) Emu68 lists its windows in
+   /emu68/bcm2712-mmio: "soc-vc7" is the block of the VideoCore peripherals, four cells: the address for the ARM (two cells), the
+   address for the 68k, the size. Without that key (a BCM2837, a BCM2711) the block is where Emu68 always put it. */
+static ULONG FindSystemTimer(struct ExecBase *SysBase)
+{
+    ULONG block = ST_VC_BASE;
+    APTR DeviceTreeBase = OpenResource((CONST_STRPTR)"devicetree.resource");
+
+    if (DeviceTreeBase != NULL)
+    {
+        APTR key = DT_OpenKey((CONST_STRPTR)"/emu68/bcm2712-mmio");
+
+        if (key != NULL)
+        {
+            APTR prop = DT_FindProperty(key, (CONST_STRPTR)"soc-vc7");
+
+            block = 0;
+            if (prop != NULL && DT_GetPropLen(prop) >= 16)
+            {
+                block = ((const ULONG *)DT_GetPropValue(prop))[2];
+            }
+
+            DT_CloseKey(key);
+        }
+    }
+
+    return block != 0 ? block + ST_OFFSET : 0;
+}
+
 /* Called once by InitResident(), with the base that MakeLibrary() has just made. The system time starts as the one of timer.device
    (a program that uses both devices sees the same time at first; the two clocks then drift apart slowly), at the counter value of
-   now. Then the server of compare channel 1 (SPI 97 through gic400.library on a BCM2711, line 33 through arm-intc.library on a BCM2837):
-   without it (another board, or the interrupt in use) the device is not made, and OpenDevice() fails. */
+   now. Then the server of compare channel 1 (SPI 97 through gic400.library on a BCM2711 and a BCM2712, line 33 through arm-intc.library
+   on a BCM2837): without it (another board, or the interrupt in use), or without the address of the system timer, the device is not
+   made, and OpenDevice() fails. */
 struct BrcmTimerBase *BTIM_DevInit(
     REGARG(struct BrcmTimerBase *base, "d0"),
     REGARG(BPTR seglist, "a0"),
@@ -74,9 +105,14 @@ struct BrcmTimerBase *BTIM_DevInit(
     /* the queue first: setting the system time moves the waiting UNIT_WAITUNTIL requests (none yet) */
     InitList(&base->bt_Queue);
 
-    BTIM_WriteSysTime(base, &now);
+    base->bt_StBase = FindSystemTimer(SysBase);
 
-    if (!BTIM_StartTimer(base))
+    if (base->bt_StBase != 0)
+    {
+        BTIM_WriteSysTime(base, &now);
+    }
+
+    if (base->bt_StBase == 0 || !BTIM_StartTimer(base))
     {
         ULONG neg = base->bt_Device.dd_Library.lib_NegSize;
         ULONG pos = base->bt_Device.dd_Library.lib_PosSize;

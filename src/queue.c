@@ -10,7 +10,7 @@
 /*
     The timer queue. Every waiting request, whatever its unit, is in bt_Queue sorted by its deadline (a value of the 64-bit counter
     of the system timer, kept in its tr_time). Compare channel 1 holds the low 32 bits of the first deadline; its match raises SPI 97
-    of the GIC (Pi 4) or line 33 of arm-intc.library (Pi 3), whose server ends the requests that are due and arms the channel for the next one.
+    of the GIC (Pi 4, Pi 5) or line 33 of arm-intc.library (Pi 3), whose server ends the requests that are due and arms the channel for the next one.
 
     The channel matches only when the counter equals it: a deadline that passes while it is being written would wait for the counter
     to wrap (71 minutes). So after each write the counter is read again, and a deadline less than two ticks ahead is waited for here
@@ -62,7 +62,7 @@ void BTIM_Kick(
             return;
         }
 
-        BTIM_ReadCounter(&hi, &lo);
+        BTIM_ReadCounter(base, &hi, &lo);
 
         if (NotAfter(DEADLINE_HI(tr), DEADLINE_LO(tr), hi, lo))
         {
@@ -80,10 +80,10 @@ void BTIM_Kick(
             target = DEADLINE_LO(tr);
         }
 
-        st_wr(ST_C1, target);
+        st_wr(base->bt_StBase, ST_C1, target);
 
         /* far enough ahead after the write: the match will come */
-        if ((LONG)(target - st_rd(ST_CLO)) > 1)
+        if ((LONG)(target - st_rd(base->bt_StBase, ST_CLO)) > 1)
         {
             return;
         }
@@ -164,7 +164,7 @@ void BTIM_Retime(
 /* The server of the match (is_Data in A1): the match of channel 1 cleared, then what is due ended and the next deadline armed */
 void BTIM_Server(REGARG(struct BrcmTimerBase *base, "a1"))
 {
-    st_wr(ST_CS, ST_M1);
+    st_wr(base->bt_StBase, ST_CS, ST_M1);
     BTIM_Kick(base);
 }
 
@@ -193,9 +193,9 @@ static void InitServer(
     base->bt_Server.is_Code = code;
 }
 
-/* Pi 4: gic400.library, SPI 97. gic400.library unroutes every SPI when it starts but leaves the enables as they were, so after a reboot of
-   the OS alone SPI 97 is still enabled from the boot before: it is someone else's only when it is routed to a CPU too (a server of
-   gic400.library is refused by AddIntServerEx anyway). */
+/* Pi 4, Pi 5: gic400.library, SPI 97 (the system timer has the same four interrupts on a BCM2711 and a BCM2712). gic400.library unroutes
+   every SPI when it starts but leaves the enables as they were, so after a reboot of the OS alone SPI 97 is still enabled from the boot
+   before: it is someone else's only when it is routed to a CPU too (a server of gic400.library is refused by AddIntServerEx anyway). */
 static BOOL StartGic400(
     struct BrcmTimerBase *base)
 {
@@ -300,7 +300,7 @@ void BTIM_StopTimer(
     if (GIC400_Base != NULL)
     {
         RemIntServerEx(ST_SPI_C1, &base->bt_Server);
-        st_wr(ST_CS, ST_M1);
+        st_wr(base->bt_StBase, ST_CS, ST_M1);
         CloseLibrary(GIC400_Base);
         base->bt_Gic400Base = NULL;
     }
@@ -309,7 +309,7 @@ void BTIM_StopTimer(
     {
         /* the last server of the line out: the library disables it */
         AIC_RemIntServer(ST_AIC_C1, &base->bt_Server);
-        st_wr(ST_CS, ST_M1);
+        st_wr(base->bt_StBase, ST_CS, ST_M1);
         CloseLibrary(ArmIntcBase);
         base->bt_ArmIntcBase = NULL;
     }

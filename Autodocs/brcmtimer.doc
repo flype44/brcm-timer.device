@@ -102,6 +102,11 @@ brcm-timer.device/BTIM_SubTime
 	BCM2711 (Pi 4, 400, CM4): gic400.library 1.3 or later, in the ROM of
 	Emu68. The match of the timer is GIC SPI 97.
 
+	BCM2712 (Pi 5, 500, CM5): gic400.library 1.3 or later and
+	devicetree.resource, both in the ROM of Emu68. The match of the timer
+	is GIC SPI 97 too. The address of the system timer comes from the
+	device tree (the window soc-vc7 of /emu68/bcm2712-mmio).
+
 	BCM2837 (Pi 3, Zero 2, CM3): arm-intc.library 0.3 or later, in LIBS:.
 	The match of the timer is line 33 of the ARM interrupt controller
 	(VideoCore interrupt 1). gic400.library is never opened on these
@@ -110,9 +115,11 @@ brcm-timer.device/BTIM_SubTime
 	The device uses compare channel 1 of the system timer; channels 0 and
 	2 belong to the VideoCore firmware. It is not loaded, and OpenDevice()
 	fails, on other boards, when the library of the board is missing or
-	too old, or when the interrupt is in use: on a BCM2711 a server of
-	gic400.library on SPI 97, or SPI 97 enabled and routed to a CPU by
-	someone else; on a BCM2837 a server of arm-intc.library on line 33.
+	too old, on a BCM2712 when the device tree does not give the address
+	of the system timer, or when the interrupt is in use: on a BCM2711 and
+	a BCM2712 a server of gic400.library on SPI 97, or SPI 97 enabled and
+	routed to a CPU by someone else; on a BCM2837 a server of
+	arm-intc.library on line 33.
 
 	The Amiga bus: BTIM_ReadEClock() and BTIM_GetSysTime() do not touch
 	it. A request does, less than with timer.device: Disable() and
@@ -132,6 +139,11 @@ brcm-timer.device/BTIM_SubTime
 	UNIT_WAITUNTIL and UNIT_VBLANK). BTIM_ReadEClock() costs 0.49 us and
 	BTIM_GetSysTime() 0.69 us (timer.device: about 22 us).
 
+	Compute Module 5 Lite, Emu68, one short run: 86 to 98 us late on
+	average (timer.device: 276 to 288 us, about 14 ms on UNIT_WAITUNTIL
+	and UNIT_VBLANK). BTIM_ReadEClock() costs 0.09 us and
+	BTIM_GetSysTime() 0.11 us (timer.device: about 32 us).
+
 	A worst case depends on the scheduling of the tasks and varies from
 	run to run. Details in docs/Benchmarks.md of the sources.
 
@@ -142,6 +154,8 @@ brcm-timer.device/BTIM_SubTime
 	0.9 7.11.2026 First release candidate of 1.0.
 	0.10 9.11.2026 Raspberry Pi 3, Zero 2 and CM3, through
 	                 arm-intc.library.
+	0.11 29.12.2026 Raspberry Pi 5, 500 and CM5: the system timer is found
+	                 through devicetree.resource.
 
 brcm-timer.device/BTIM_AddTime                 brcm-timer.device/BTIM_AddTime
 

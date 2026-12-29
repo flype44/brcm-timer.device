@@ -16,16 +16,18 @@
 
 /* The 64-bit counter, coherent: CHI, CLO, CHI again; when the high word moved meanwhile, CLO wrapped: read it again */
 void BTIM_ReadCounter(
+    struct BrcmTimerBase *base,
     ULONG *hi,
     ULONG *lo)
 {
-    ULONG h = st_rd(ST_CHI);
-    ULONG l = st_rd(ST_CLO);
-    ULONG h2 = st_rd(ST_CHI);
+    ULONG st = base->bt_StBase;
+    ULONG h = st_rd(st, ST_CHI);
+    ULONG l = st_rd(st, ST_CLO);
+    ULONG h2 = st_rd(st, ST_CHI);
 
     if (h2 != h)
     {
-        l = st_rd(ST_CLO);
+        l = st_rd(st, ST_CLO);
         h = h2;
     }
 
@@ -46,7 +48,7 @@ void BTIM_ReadSysTime(
         sequence = *(volatile ULONG *)&base->bt_Sequence;
         BTIM_BARRIER();
 
-        BTIM_ReadCounter(&hi, &lo);
+        BTIM_ReadCounter(base, &hi, &lo);
 
         /* elapsed = counter - base counter, 64 bits */
         hi -= base->bt_BaseHi + (lo < base->bt_BaseLo);
@@ -91,7 +93,7 @@ void BTIM_WriteSysTime(
     Disable();
 
     base->bt_Sequence++;
-    BTIM_ReadCounter(&hi, &lo);
+    BTIM_ReadCounter(base, &hi, &lo);
 
     /* d = (counter now - base counter) - (new time - base time), in microseconds, signed 64 bits; the time difference is taken as a
        signed 32-bit count of seconds (68 years either way) times 10^6 with the 32x32->64 signed multiply of the 68020 */

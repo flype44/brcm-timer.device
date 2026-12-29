@@ -34,9 +34,11 @@
 
 #define BTIM_UNITS          5               /* UNIT_MICROHZ, UNIT_VBLANK, UNIT_ECLOCK, UNIT_WAITUNTIL, UNIT_WAITECLOCK */
 
-/* The system timer of the Pi (BCM2711 datasheet, chapter 10), where Emu68 maps the peripherals (0x7e003000 for the SoC). Little
-   endian: read with one 32-bit move, then swapped. */
-#define ST_BASE             0xf2003000UL
+/* The system timer of the Pi (BCM2711 datasheet, chapter 10): 0x3000 into the block of the VideoCore peripherals, on every SoC. Emu68
+   maps that block at 0xf2000000 on a BCM2837 and a BCM2711, and where the window "soc-vc7" of /emu68/bcm2712-mmio says on a BCM2712
+   (Pi 5, CM5): bt_StBase holds the address found at init. Little endian: read with one 32-bit move, then swapped. */
+#define ST_VC_BASE          0xf2000000UL
+#define ST_OFFSET           0x3000
 #define ST_CS               0x00
 #define ST_CLO              0x04
 #define ST_CHI              0x08
@@ -56,18 +58,18 @@
 /* The JIT of Emu68 merges two moves that follow each other into one access of the ARM: another instruction after each access keeps them
    apart. After a read, move.l Dn,Dn: it changes nothing and costs nothing measurable (a nop, a full barrier under Emu68, costs about 50 ns).
    After a write, a nop: the barrier also makes sure the write reached the timer before what follows, such as reading CLO again. */
-static inline ULONG st_rd(ULONG reg)
+static inline ULONG st_rd(ULONG st, ULONG reg)
 {
-    ULONG value = *(volatile ULONG *)(ST_BASE + reg);
+    ULONG value = *(volatile ULONG *)(st + reg);
 
     __asm__ volatile ("move.l %0,%0" : "+d"(value) : : "cc");
 
     return __builtin_bswap32(value);
 }
 
-static inline void st_wr(ULONG reg, ULONG value)
+static inline void st_wr(ULONG st, ULONG reg, ULONG value)
 {
-    *(volatile ULONG *)(ST_BASE + reg) = __builtin_bswap32(value);
+    *(volatile ULONG *)(st + reg) = __builtin_bswap32(value);
     __asm__ volatile ("nop");
 }
 
@@ -109,6 +111,7 @@ struct BrcmTimerBase
     struct Library *        bt_Gic400Base;  /* the match through the GIC (Pi 4)... */
     struct Library *        bt_ArmIntcBase; /* ...or through arm-intc.library (Pi 3): one of the two */
     struct Interrupt        bt_Server;
+    ULONG                   bt_StBase;      /* the system timer, for the 68k */
 };
 
 /* Device */
@@ -120,7 +123,7 @@ VOID BTIM_BeginIO(REGARG(struct IORequest *io, "a1"), REGARG(struct BrcmTimerBas
 LONG BTIM_AbortIO(REGARG(struct IORequest *io, "a1"), REGARG(struct BrcmTimerBase *base, "a6"));
 
 /* The clock (clock.c) */
-void BTIM_ReadCounter(ULONG *hi, ULONG *lo);
+void BTIM_ReadCounter(struct BrcmTimerBase *base, ULONG *hi, ULONG *lo);
 void BTIM_ReadSysTime(struct BrcmTimerBase *base, struct timeval *tv);
 void BTIM_WriteSysTime(struct BrcmTimerBase *base, const struct timeval *tv);
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30.0)
-project(brcm-timer.device VERSION 0.10.0)
+project(brcm-timer.device VERSION 0.11.0)
 
 # "make install" gathers the products in build/install/: devs/ the device for DEVS:, sdk/ what a developer needs, tools/ the test programs
 # for the Amiga
@@ -26,6 +26,10 @@ endif()
 file(RELATIVE_PATH ARM_INTC_SFD ${CMAKE_CURRENT_SOURCE_DIR} ${ARM_INTC_DIR}/sfd/arm-intc_lib.sfd)
 sfdc(${ARM_INTC_SFD})
 target_include_directories(arm_intc INTERFACE ${ARM_INTC_DIR}/include)
+
+# devicetree.resource, in the ROM of Emu68 (where the system timer is on a BCM2712): its SFD comes with arm-intc.library
+file(RELATIVE_PATH DEVICETREE_SFD ${CMAKE_CURRENT_SOURCE_DIR} ${ARM_INTC_DIR}/devicetree.resource/sfd/devicetree_lib.sfd)
+sfdc(${DEVICETREE_SFD})
 
 add_executable(brcm-timer.device
     src/main.c
@@ -57,7 +61,7 @@ target_compile_definitions(brcm-timer.device PRIVATE
 
 target_include_directories(brcm-timer.device PRIVATE include src)
 target_link_options(brcm-timer.device PRIVATE -ffreestanding -nostdlib -nostartfiles -s -Wl,-e,__start)
-target_link_libraries(brcm-timer.device brcmtimer gic400 arm_intc)
+target_link_libraries(brcm-timer.device brcmtimer gic400 arm_intc devicetree)
 
 # The conformance and performance test against timer.device (CLI, no C library): -O2, at -Os GCC may call memcpy() for the larger initialisers
 add_executable(brcmtimer-stress
@@ -82,6 +86,6 @@ install(FILES examples/brcmtimer-example.c DESTINATION sdk/examples)
 install(FILES sfd/brcmtimer_lib.sfd DESTINATION sdk/sfd)
 install(FILES Autodocs/brcmtimer.doc Autodocs/brcmtimer.md DESTINATION sdk/Autodocs)
 install(FILES include/devices/brcmtimer.h DESTINATION sdk/include/devices)
-# gic400.library and arm-intc.library are generated next to brcmtimer for the build: they have their own SDK
-install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/include/ DESTINATION sdk/include PATTERN "gic400*" EXCLUDE PATTERN "arm-intc*" EXCLUDE)
-install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/FD/ DESTINATION sdk/FD PATTERN "gic400*" EXCLUDE PATTERN "arm-intc*" EXCLUDE)
+# gic400.library, arm-intc.library and devicetree.resource are generated next to brcmtimer for the build: they have their own SDK
+install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/include/ DESTINATION sdk/include PATTERN "gic400*" EXCLUDE PATTERN "arm-intc*" EXCLUDE PATTERN "devicetree*" EXCLUDE)
+install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/FD/ DESTINATION sdk/FD PATTERN "gic400*" EXCLUDE PATTERN "arm-intc*" EXCLUDE PATTERN "devicetree*" EXCLUDE)

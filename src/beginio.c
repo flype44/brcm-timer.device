@@ -91,7 +91,7 @@ static void AddRequest(struct BrcmTimerBase *base, struct timerequest *tr)
 
     Disable();
 
-    BTIM_ReadCounter(&nowhi, &nowlo);
+    BTIM_ReadCounter(base, &nowhi, &nowlo);
 
     switch (unit)
     {
