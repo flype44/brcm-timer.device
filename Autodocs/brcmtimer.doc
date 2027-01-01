@@ -156,6 +156,8 @@ brcm-timer.device/BTIM_SubTime
 	                 arm-intc.library.
 	0.11 29.12.2026 Raspberry Pi 5, 500 and CM5: the system timer is found
 	                 through devicetree.resource.
+	0.12 1.1.2027 The device is not expunged when it was started from the
+	                 ROM.
 
 brcm-timer.device/BTIM_AddTime                 brcm-timer.device/BTIM_AddTime
 

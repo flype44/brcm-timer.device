@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30.0)
-project(brcm-timer.device VERSION 0.11.0)
+project(brcm-timer.device VERSION 0.12.0)
 
 # "make install" gathers the products in build/install/: devs/ the device for DEVS:, sdk/ what a developer needs, tools/ the test programs
 # for the Amiga

@@ -94,6 +94,7 @@ A worst case depends on the scheduling of the tasks and varies from run to run. 
 | 0.9 | 7.11.2026 | First release candidate of 1.0. |
 | 0.10 | 9.11.2026 | Raspberry Pi 3, Zero 2 and CM3, through arm-intc.library. |
 | 0.11 | 29.12.2026 | Raspberry Pi 5, 500 and CM5: the system timer is found through devicetree.resource. |
+| 0.12 | 1.1.2027 | The device is not expunged when it was started from the ROM. |
 
 ## BTIM_AddTime
 
