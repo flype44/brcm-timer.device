@@ -112,6 +112,14 @@ brcm-timer.device/BTIM_SubTime
 	(VideoCore interrupt 1). gic400.library is never opened on these
 	boards.
 
+	As of 0.13, interrupt.library 2 is tried first on every board: with
+	devicetree.resource 2 and a module of that library for the interrupt
+	controller of the board, the match of the timer is the second
+	interrupt of the system timer's node, and neither gic400.library nor
+	arm-intc.library is opened. The device keeps off a line that has a
+	server already. Prior to 0.13 only the two libraries above were
+	tried.
+
 	The device uses compare channel 1 of the system timer; channels 0 and
 	2 belong to the VideoCore firmware. It is not loaded, and OpenDevice()
 	fails, on other boards, when the library of the board is missing or
@@ -158,6 +166,8 @@ brcm-timer.device/BTIM_SubTime
 	                 through devicetree.resource.
 	0.12 1.1.2027 The device is not expunged when it was started from the
 	                 ROM.
+	0.13 2.1.2027 The match of the timer through interrupt.library 2 where
+	                 it knows the board.
 
 brcm-timer.device/BTIM_AddTime                 brcm-timer.device/BTIM_AddTime
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30.0)
-project(brcm-timer.device VERSION 0.12.0)
+project(brcm-timer.device VERSION 0.13.0)
 
 # "make install" gathers the products in build/install/: devs/ the device for DEVS:, sdk/ what a developer needs, tools/ the test programs
 # for the Amiga
@@ -27,9 +27,14 @@ file(RELATIVE_PATH ARM_INTC_SFD ${CMAKE_CURRENT_SOURCE_DIR} ${ARM_INTC_DIR}/sfd/
 sfdc(${ARM_INTC_SFD})
 target_include_directories(arm_intc INTERFACE ${ARM_INTC_DIR}/include)
 
-# devicetree.resource, in the ROM of Emu68 (where the system timer is on a BCM2712): its SFD comes with arm-intc.library
-file(RELATIVE_PATH DEVICETREE_SFD ${CMAKE_CURRENT_SOURCE_DIR} ${ARM_INTC_DIR}/devicetree.resource/sfd/devicetree_lib.sfd)
-sfdc(${DEVICETREE_SFD})
+# devicetree.resource, in the ROM of Emu68 (where the system timer is on a BCM2712): the SFD and resources/devicetree.h of 2.0 come
+# from the submodule. The calls of 2.0 are made only after a check of the resource's version
+sfdc(devicetree.resource/sfd/devicetree_lib.sfd)
+target_include_directories(devicetree INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/devicetree.resource/include)
+
+# interrupt.library 2 (any board it has a module for): its SFD and libraries/interrupt.h come from the submodule
+sfdc(interrupt.library/sfd/interrupt.sfd)
+target_include_directories(interrupt INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/interrupt.library/include)
 
 add_executable(brcm-timer.device
     src/main.c
@@ -61,7 +66,7 @@ target_compile_definitions(brcm-timer.device PRIVATE
 
 target_include_directories(brcm-timer.device PRIVATE include src)
 target_link_options(brcm-timer.device PRIVATE -ffreestanding -nostdlib -nostartfiles -s -Wl,-e,__start)
-target_link_libraries(brcm-timer.device brcmtimer gic400 arm_intc devicetree)
+target_link_libraries(brcm-timer.device brcmtimer interrupt gic400 arm_intc devicetree)
 
 # The conformance and performance test against timer.device (CLI, no C library): -O2, at -Os GCC may call memcpy() for the larger initialisers
 add_executable(brcmtimer-stress

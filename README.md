@@ -29,6 +29,9 @@ Emu68 on a Raspberry Pi, with the interrupt library of its SoC:
 | BCM2712 | Pi 5, 500, CM5 | `gic400.library` 1.3 or later and `devicetree.resource`, in the ROM of Emu68 |
 | BCM2837 | Pi 3, Zero 2, CM3 | [`arm-intc.library`](https://github.com/flype44/arm-intc.library) 0.3 or later, in `LIBS:` |
 
+Where `interrupt.library` 2 is, with `devicetree.resource` 2 and a module for the interrupt controller of the board, the device takes
+its interrupt there and opens neither of the two libraries above. That is tried first, on every board.
+
 `OpenDevice()` fails elsewhere, when the library is missing, or when the interrupt of the timer is already in use: a program can then
 open `timer.device`.
 
