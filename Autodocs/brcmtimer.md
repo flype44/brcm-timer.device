@@ -73,6 +73,8 @@ BCM2712 (Pi 5, 500, CM5): gic400.library 1.3 or later and devicetree.resource, b
 
 BCM2837 (Pi 3, Zero 2, CM3): arm-intc.library 0.3 or later, in LIBS:. The match of the timer is line 33 of the ARM interrupt controller (VideoCore interrupt 1). gic400.library is never opened on these boards.
 
+As of 0.13, interrupt.library 2 is tried first on every board: with devicetree.resource 2 and a module of that library for the interrupt controller of the board, the match of the timer is the second interrupt of the system timer's node, and neither gic400.library nor arm-intc.library is opened. The device keeps off a line that has a server already. Prior to 0.13 only the two libraries above were tried.
+
 The device uses compare channel 1 of the system timer; channels 0 and 2 belong to the VideoCore firmware. It is not loaded, and OpenDevice() fails, on other boards, when the library of the board is missing or too old, on a BCM2712 when the device tree does not give the address of the system timer, or when the interrupt is in use: on a BCM2711 and a BCM2712 a server of gic400.library on SPI 97, or SPI 97 enabled and routed to a CPU by someone else; on a BCM2837 a server of arm-intc.library on line 33.
 
 The Amiga bus: BTIM_ReadEClock() and BTIM_GetSysTime() do not touch it. A request does, less than with timer.device: Disable() and Enable() write INTENA, ReplyMsg() goes through them too, and exec reads INTENAR and INTREQR when the interrupt comes.
@@ -95,6 +97,7 @@ A worst case depends on the scheduling of the tasks and varies from run to run. 
 | 0.10 | 9.11.2026 | Raspberry Pi 3, Zero 2 and CM3, through arm-intc.library. |
 | 0.11 | 29.12.2026 | Raspberry Pi 5, 500 and CM5: the system timer is found through devicetree.resource. |
 | 0.12 | 1.1.2027 | The device is not expunged when it was started from the ROM. |
+| 0.13 | 2.1.2027 | The match of the timer through interrupt.library 2 where it knows the board. |
 
 ## BTIM_AddTime
 

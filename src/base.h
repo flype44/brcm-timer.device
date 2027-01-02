@@ -51,6 +51,13 @@
 #define GIC400_MIN_VERSION  1
 #define GIC400_MIN_REVISION 3
 
+/* interrupt.library 2: the one that takes a line as the device tree names it, whatever the controller of the board. It needs the
+   calls of devicetree.resource 2, which give the node of the system timer and its second interrupt, the one of compare channel 1 */
+#define INTERRUPT_MIN_VERSION   2
+#define DEVICETREE_MIN_VERSION  2
+#define ST_COMPATIBLE       "brcm,bcm2835-system-timer"
+#define ST_INTERRUPT_C1     1               /* the index in the node's "interrupts": one for each compare channel */
+
 /* arm-intc.library 0.3: the ARM interrupt controller of the BCM2837 (Pi 3, Zero 2), where there is no GIC; the first published */
 #define ARM_INTC_MIN_VERSION  0
 #define ARM_INTC_MIN_REVISION 3
@@ -108,8 +115,10 @@ struct BrcmTimerBase
     /* The requests waiting, sorted by deadline, all units together; compare channel 1 is armed for the first one. Changed with the
        interrupts disabled, or in the server of the match. */
     struct List             bt_Queue;
-    struct Library *        bt_Gic400Base;  /* the match through the GIC (Pi 4)... */
-    struct Library *        bt_ArmIntcBase; /* ...or through arm-intc.library (Pi 3): one of the two */
+    struct Library *        bt_InterruptBase;   /* the match through interrupt.library, on any board... */
+    ULONG                   bt_InterruptNumber; /* ...and the number of its line there */
+    struct Library *        bt_Gic400Base;  /* or through the GIC (Pi 4)... */
+    struct Library *        bt_ArmIntcBase; /* ...or through arm-intc.library (Pi 3): one of the three */
     struct Interrupt        bt_Server;
     ULONG                   bt_StBase;      /* the system timer, for the 68k */
 };

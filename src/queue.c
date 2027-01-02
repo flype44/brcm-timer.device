@@ -23,6 +23,10 @@
 #include <exec/errors.h>
 #include <proto/exec.h>
 #include <utility/tagitem.h>
+#include <libraries/interrupt.h>
+#include <resources/devicetree.h>
+#include <proto/devicetree.h>
+#include <proto/interrupt.h>
 #include <proto/gic400.h>
 #include <proto/arm-intc.h>
 
@@ -193,6 +197,71 @@ static void InitServer(
     base->bt_Server.is_Code = code;
 }
 
+/* Any board: interrupt.library, with the line as the device tree names it. The node of the system timer has one interrupt for each
+   compare channel; devicetree.resource 2 gives the second one with its controller, and the library the number of the line. A line
+   that has a server already is someone else's. The server answers in Z, as for arm-intc.library. What fails before the library
+   has the line (an older resource, no library, no module for the controller of this board) leaves the two older ways to try.
+   Once it has the line (*known), the line is the library's: when it is taken there, it must not be taken again through another
+   library, whose own count of servers would say it is free. */
+static BOOL StartInterrupt(
+    struct BrcmTimerBase *base,
+    BOOL *known)
+{
+    struct ExecBase *SysBase = base->bt_SysBase;
+    struct Library *DeviceTreeBase = (struct Library *)OpenResource((CONST_STRPTR)"devicetree.resource");
+    struct Library *InterruptBase;
+    struct DTInterrupt interrupt;
+    struct InterruptRoute route;
+    struct TagItem tags[2];
+    ULONG servers = 1;
+    APTR key;
+
+    *known = FALSE;
+
+    if (DeviceTreeBase == NULL || DeviceTreeBase->lib_Version < DEVICETREE_MIN_VERSION)
+    {
+        return FALSE;
+    }
+
+    key = DT_FindKeyByCompatible(NULL, (CONST_STRPTR)ST_COMPATIBLE);
+    if (key == NULL || DT_GetInterrupt(key, ST_INTERRUPT_C1, &interrupt) != DTERR_OK)
+    {
+        return FALSE;
+    }
+
+    InterruptBase = OpenLibrary((CONST_STRPTR)"interrupt.library", INTERRUPT_MIN_VERSION);
+    if (InterruptBase == NULL)
+    {
+        return FALSE;
+    }
+
+    InitServer(base, BTIM_AicServer);
+
+    tags[0].ti_Tag = INTA_Servers;
+    tags[0].ti_Data = (ULONG)&servers;
+    tags[1].ti_Tag = TAG_DONE;
+
+    if (ResolveInterrupt(interrupt.controller, interrupt.specifier, interrupt.cells, &route) != INTERR_OK)
+    {
+        CloseLibrary(InterruptBase);
+        return FALSE;
+    }
+
+    *known = TRUE;
+
+    if (GetInterruptAttrsA(route.ir_Number, tags) != 1 || servers != 0 ||
+        AddInterruptServer(route.ir_Number, route.ir_Flags, &base->bt_Server) != INTERR_OK)
+    {
+        CloseLibrary(InterruptBase);
+        return FALSE;
+    }
+
+    base->bt_InterruptBase = InterruptBase;
+    base->bt_InterruptNumber = route.ir_Number;
+
+    return TRUE;
+}
+
 /* Pi 4, Pi 5: gic400.library, SPI 97 (the system timer has the same four interrupts on a BCM2711 and a BCM2712). gic400.library unroutes
    every SPI when it starts but leaves the enables as they were, so after a reboot of the OS alone SPI 97 is still enabled from the boot
    before: it is someone else's only when it is routed to a CPU too (a server of gic400.library is refused by AddIntServerEx anyway). */
@@ -272,14 +341,26 @@ static BOOL StartArmIntc(
     return TRUE;
 }
 
-/* At init: the controller of the board, then the server of compare channel 1. arm-intc.library first: it reads the device tree and
+/* At init: the controller of the board, then the server of compare channel 1. interrupt.library first, where it is and knows the
+   controller of this board. Then arm-intc.library before gic400.library: it reads the device tree and
    does not open on a board without the ARM control block of the BCM2837 family (a Pi 4: then one look into LIBS:, at load only).
    gic400.library is never opened on a Pi 3, even when arm-intc.library is too old or line 33 taken: a copy on disk older than the
    device tree check of 1.9 would open there and its calls would touch a GIC that does not exist. */
 BOOL BTIM_StartTimer(
     struct BrcmTimerBase *base)
 {
+    BOOL known;
     BOOL board;
+
+    if (StartInterrupt(base, &known))
+    {
+        return TRUE;
+    }
+
+    if (known)
+    {
+        return FALSE;
+    }
 
     if (StartArmIntc(base, &board))
     {
@@ -296,6 +377,16 @@ void BTIM_StopTimer(
     struct ExecBase *SysBase = base->bt_SysBase;
     struct Library *GIC400_Base = base->bt_Gic400Base;
     struct Library *ArmIntcBase = base->bt_ArmIntcBase;
+    struct Library *InterruptBase = base->bt_InterruptBase;
+
+    if (InterruptBase != NULL)
+    {
+        /* the last server of the line out: its controller disables it */
+        RemInterruptServer(base->bt_InterruptNumber, &base->bt_Server);
+        st_wr(base->bt_StBase, ST_CS, ST_M1);
+        CloseLibrary(InterruptBase);
+        base->bt_InterruptBase = NULL;
+    }
 
     if (GIC400_Base != NULL)
     {

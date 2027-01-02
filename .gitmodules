@@ -4,3 +4,9 @@
 [submodule "arm-intc.library"]
 	path = arm-intc.library
 	url = https://github.com/flype44/arm-intc.library.git
+[submodule "interrupt.library"]
+	path = interrupt.library
+	url = https://github.com/rondoval/emu68-interrupt-library.git
+[submodule "devicetree.resource"]
+	path = devicetree.resource
+	url = https://github.com/michalsc/devicetree.resource.git
